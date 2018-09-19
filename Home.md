@@ -83,22 +83,65 @@ spring cloud config server支持:git,file,jdbc,vault；这些作为后端在spri
 
  > 问题2：spring cloud config server 是怎么去指定配置中心的后端
 
-从`ConfigServerAutoConfiguration`中可以看到它导入了以下几个类：
+从`ConfigServerAutoConfiguration`中可以看到它导的`EnvironmentRepositoryConfiguration.class`类：
 
-`EnvironmentRepositoryConfiguration.class`-> 
+ 它主要是定义了5个不同的环境（通过`spring.profiles.active=`可以指定），分别是JDBC、Vault、Svn、Native、Git和Default，其实这几个环境的实现基本差不多，所以只对jdbc进行分析：
 
-`CompositeConfiguration.class`->
+    @Configuration
+    @Profile({"jdbc"})
+    @ConditionalOnClass({JdbcTemplate.class})
+    class JdbcRepositoryConfiguration {
+        JdbcRepositoryConfiguration() {
+        }
 
-`ResourceRepositoryConfiguration.class`->
+        @Bean
+        @ConditionalOnBean({JdbcTemplate.class})
+        public JdbcEnvironmentRepository jdbcEnvironmentRepository(JdbcEnvironmentRepositoryFactory factory, JdbcEnvironmentProperties environmentProperties) {
+            return factory.build(environmentProperties);
+        }
+    }
+`@Profile({"jdbc"})`-->该注解表示，当环境为`jdbc`时，执行以下代码，所以当`spring.profiles.active=jdbc`时，spring 会运行这段代码
 
-`ConfigServerEncryptionConfiguration.class`-> 
+`@ConditionalOnClass({JdbcTemplate.class})`-->同时也要满足JdbcTemplate该类存在时
 
-`ConfigServerMvcConfiguration.class`->
+`@ConditionalOnBean({JdbcTemplate.class})`-->JdbcTemplate对应的Bean已经存在容器中时
+
+当满足以上条件时，就能JdbcEnvironmentRepositoryFactory这个工厂类去创建对应的EnvironmentRepository，到这里 Config 的数据源都已经指定好了，然后 Server 端就可以通过 findOne 方法去获取对应的配置信息，但是在这里要注意的是，server 端的查询语句sql是怎么来的呢？
+
+从spring cloud config的官方文档，我们可以看到,通过`spring.cloud.config.server.jdbc.sql`可以配置对应的查询语句，默认情况下是`SELECT KEY, VALUE from PROPERTIES where APPLICATION=? and PROFILE=? and LABEL=?`，那么从代码层面它又是怎么实现的呢？回到`EnvironmentRepositoryConfiguration`类，其实在该类的已经加了`@EnableConfigurationProperties({SvnKitEnvironmentProperties.class, JdbcEnvironmentProperties.class, NativeEnvironmentProperties.class, VaultEnvironmentProperties.class})`注释，`JdbcEnvironmentProperties`-->默认情况下`sql = "SELECT KEY, VALUE from PROPERTIES where APPLICATION=? and PROFILE=? and LABEL=?"`
 
  > 问题3：spring cloud config server 为什么默认是git
 
- > 问题4：spring cloud config client 是怎么去获取配置信息的
+这里可以看`DefaultRepositoryConfiguration`类
 
+    @Configuration
+    @ConditionalOnMissingBean(
+        value = {EnvironmentRepository.class},
+        search = SearchStrategy.CURRENT
+    )
+    class DefaultRepositoryConfiguration {
+        @Autowired
+        private ConfigurableEnvironment environment;
+        @Autowired
+        private ConfigServerProperties server;
+        @Autowired(
+            required = false
+        )
+        private TransportConfigCallback customTransportConfigCallback;
+
+        DefaultRepositoryConfiguration() {
+        }
+
+        @Bean
+        public MultipleJGitEnvironmentRepository defaultEnvironmentRepository(MultipleJGitEnvironmentRepositoryFactory gitEnvironmentRepositoryFactory, MultipleJGitEnvironmentProperties environmentProperties) throws Exception {
+            return gitEnvironmentRepositoryFactory.build(environmentProperties);
+        }
+    }
+
+从代码中可以理解为，当 spring 容器中不存在`EnvironmentRepository`Bean 时，创建一个`MultipleJGitEnvironmentRepository`并放到容器中，所以到这以步时就已经指定了是git了，而且这里还有一个比较有意思的地方，就是，如果`EnvironmentRepository`不存在时`DefaultRepositoryConfiguration`就会启用，那是不是根据这个条件我们就可以自定义配置了？
+
+ > 问题4：spring cloud config client 是怎么去获取配置信息的
+这个主要是通过http，我们在spring cloud config server端可以通过http去获取到对应的配置信息，那么server是不是就会存在一个`@Controller`对应了一个`@RequestMapping`，这可以通过搜索class文件就可以找到了
 
 
 
