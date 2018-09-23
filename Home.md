@@ -143,7 +143,7 @@ spring cloud config server支持:git,file,jdbc,vault；这些作为后端在spri
  > 问题4：spring cloud config client 是怎么去获取配置信息的
 这个主要是通过http，我们在spring cloud config server端可以通过http去获取到对应的配置信息，那么server是不是就会存在一个`@Controller`对应了一个`@RequestMapping`，这可以通过搜索class文件就可以找到了
 
-`EnvironmentController`中定义了对应的请求接口
+`EnvironmentController`中定义了对应的请求接口，因为代码太多了，所以省略了代码
 
     public class EnvironmentController {
 
