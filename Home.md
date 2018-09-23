@@ -143,5 +143,46 @@ spring cloud config server支持:git,file,jdbc,vault；这些作为后端在spri
  > 问题4：spring cloud config client 是怎么去获取配置信息的
 这个主要是通过http，我们在spring cloud config server端可以通过http去获取到对应的配置信息，那么server是不是就会存在一个`@Controller`对应了一个`@RequestMapping`，这可以通过搜索class文件就可以找到了
 
+`EnvironmentController`中定义了对应的请求接口
+
+    public class EnvironmentController {
+
+        @RequestMapping({"/{name}/{profiles:.*[^-].*}"})
+        public Environment defaultLabel(@PathVariable String name, @PathVariable String profiles) {
+        }
+
+        @RequestMapping({"/{name}/{profiles}/{label:.*}"})
+        public Environment labelled(@PathVariable String name, @PathVariable String profiles, @PathVariable String label) {
+        }
+
+        @RequestMapping({"/{name}-{profiles}.properties"})
+        public ResponseEntity<String> properties(@PathVariable String name, @PathVariable String profiles,@RequestParam(defaultValue = "true") boolean resolvePlaceholders) throws IOException {
+        }
+
+        @RequestMapping({"/{label}/{name}-{profiles}.properties"})
+        public ResponseEntity<String> labelledProperties(@PathVariable String name, @PathVariable String profiles,@PathVariable String label, @RequestParam(defaultValue = "true") boolean resolvePlaceholders) throws IOException {
+        }
+
+        @RequestMapping({"{name}-{profiles}.json"})
+        public ResponseEntity<String> jsonProperties(@PathVariable String name, @PathVariable String profiles,@RequestParam(defaultValue = "true") boolean resolvePlaceholders) throws Exception {
+        }
+
+        @RequestMapping({"/{label}/{name}-{profiles}.json"})
+        public ResponseEntity<String> labelledJsonProperties(@PathVariable String name, @PathVariable String profiles,@PathVariable String label, @RequestParam(defaultValue = "true") boolean resolvePlaceholders) throws Exception {
+        }
+
+        private String getPropertiesString(Map<String, Object> properties) {
+        }
+
+        @RequestMapping({"/{name}-{profiles}.yml", "/{name}-{profiles}.yaml"})
+        public ResponseEntity<String> yaml(@PathVariable String name, @PathVariable String profiles,@RequestParam(defaultValue = "true") boolean resolvePlaceholders) throws Exception {
+        }
+
+        @RequestMapping({"/{label}/{name}-{profiles}.yml", "/{label}/{name}-{profiles}.yaml"})
+        public ResponseEntity<String> labelledYaml(@PathVariable String name, @PathVariable String profiles, @PathVariable String label, @RequestParam(defaultValue = "true") boolean resolvePlaceholders) throws Exception {        
+            }
+        }
+    }
+
 
 
